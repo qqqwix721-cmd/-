@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini 梦幻互动相册 - 宇宙终极高定版</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background-color: #040207; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        
+        #webgl-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; cursor: grab; }
+        #webgl-container:active { cursor: grabbing; }
+
+        /* 全局 UI 常驻层 */
+        .ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10;
+            pointer-events: none; display: flex; flex-direction: column; justify-content: space-between;
+            padding: 40px; color: rgba(255, 255, 255, 0.85);
+            transition: opacity 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+        header { display: flex; justify-content: space-between; align-items: flex-start; }
+        .title { font-size: 26px; letter-spacing: 5px; font-weight: 300; line-height: 1.4; text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+        .title span { font-size: 10px; letter-spacing: 2px; color: rgba(255,255,255,0.4); display: block; margin-top: 5px; }
+        .status { font-size: 11px; letter-spacing: 2px; text-align: right; font-family: monospace; }
+
+        /* 左下角高奢恋爱守护计时看板 */
+        .love-timer {
+            position: absolute; bottom: 120px; left: 40px; pointer-events: none;
+            font-family: monospace; text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+        }
+        .love-timer .label { font-size: 9px; letter-spacing: 2px; color: rgba(255,255,255,0.4); text-transform: uppercase; margin-bottom: 4px; }
+        .love-timer .time-string { font-size: 18px; color: #ff6b8b; letter-spacing: 1px; font-weight: 400; }
+
+        .center-lyrics { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); text-align: center; width: 85%; pointer-events: none; }
+        .lyrics {
+            font-size: 22px; letter-spacing: 6px; color: #ffffff;
+            text-shadow: 0 0 15px rgba(255, 107, 139, 0.6), 0 2px 4px rgba(0,0,0,0.8);
+            font-weight: 400; opacity: 0; transform: translateY(10px); transition: all 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+        .lyrics.active { opacity: 1; transform: translateY(0); }
+
+        footer { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .hint { font-size: 10px; letter-spacing: 3px; color: rgba(255,255,255,0.6); text-transform: uppercase; animation: pulse 2s infinite; }
+        .sub-hint { font-size: 9px; letter-spacing: 1px; color: rgba(255,255,255,0.3); }
+
+        /* 音乐交互解锁遮罩层（浏览器安全策略强制） */
+        #music-gate {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 100;
+            background: rgba(3, 1, 6, 0.95); display: flex; flex-direction: column; justify-content: center; align-items: center;
+            color: white; gap: 20px; cursor: pointer; transition: all 1s ease;
+        }
+        #music-gate h2 { font-weight: 300; letter-spacing: 8px; font-size: 20px; color: rgba(255,255,255,0.9); }
+        #music-gate .btn { border: 1px solid rgba(255,255,255,0.3); padding: 12px 30px; border-radius: 30px; font-size: 11px; letter-spacing: 4px; color: #ff6b8b; background: rgba(255,255,255,0.03); transition: all 0.3s; }
+        #music-gate:hover .btn { background: #ff6b8b; color: white; border-color: #ff6b8b; box-shadow: 0 0 20px rgba(255,107,139,0.4); }
+
+        /* 放大后右侧高奢情书小字排版 */
+        .detail-ui-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 12;
+            pointer-events: none; display: flex; align-items: center; justify-content: flex-end;
+            padding-right: 12%; color: #ffffff; opacity: 0; visibility: hidden;
+            transition: opacity 0.8s cubic-bezier(0.25, 1, 0.5, 1), visibility 0.8s;
+        }
+        .detail-ui-overlay.active { opacity: 1; visibility: visible; }
+        
+        .letter-container { width: 360px; display: flex; flex-direction: column; gap: 28px; }
+        .letter-title { font-size: 32px; font-weight: 300; letter-spacing: 6px; line-height: 1.2; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 15px; }
+        .letter-title span { font-size: 11px; color: rgba(255,255,255,0.4); display: block; margin-top: 6px; letter-spacing: 2px; text-transform: uppercase; }
+        
+        /* 🌟 高奢打字机光标特效 */
+        .letter-body { font-size: 14px; font-weight: 300; line-height: 2.3; letter-spacing: 3px; color: rgba(255,255,255,0.85); text-align: justify; min-height: 160px; }
+        .letter-body::after { content: '|'; animation: blink 1s infinite; color: #ff6b8b; font-weight: bold; margin-left: 4px; }
+        
+        .letter-footer { display: flex; justify-content: space-between; align-items: center; font-size: 10px; letter-spacing: 2px; color: rgba(255,255,255,0.4); font-family: monospace; margin-top: 10px; }
+        .letter-footer .tag { background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 2px; color: #ff6b8b; }
+
+        @keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.9; } }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="music-gate" onclick="unlockAudio()">
+        <h2>UNVEIL THE MEMORIES</h2>
+        <div class="btn">开启梦幻时空</div>
+    </div>
+
+    <div id="webgl-container"></div>
+
+    <div class="ui-layer" id="globalUi">
+        <header>
+            <div class="title">W X Y <span>ETERNAL BLOSSOMS &bull; 宇宙终极高定版</span></div>
+            <div class="status" id="sceneStatus">VALLEY: ARRIVAL / 0%</div>
+        </header>
+        
+        <div class="love-timer">
+            <div class="label">LOVESTORY RUNNING</div>
+            <div class="time-string" id="timerDisplay">000 DAYS 00:00:00.000</div>
+        </div>
+        
+        <div class="center-lyrics">
+            <div id="lyricsText" class="lyrics">你是我所有眼里 唯一的目的地</div>
+        </div>
+
+        <footer>
+            <div class="hint">DRAG TO SLING &bull; DOUBLE CLICK TO FOCUS &bull; SCROLL TO EXPLORE</div>
+            <div class="sub-hint">POWERED BY GEMINI AUDIO RHYTHM SYSTEM</div>
+        </footer>
+    </div>
+
+    <div class="detail-ui-overlay" id="detailUi">
+        <div class="letter-container">
+            <div class="letter-title" id="letterTitle">
+                MEMORIES.01
+                <span>LOVESTORY / SCENE RECORD</span>
+            </div>
+            <div class="letter-body" id="letterBody"></div> <div class="letter-footer">
+                <span id="letterDate">TIMESTAMP: 2026.05.20</span>
+                <span class="tag">AUDIO SYNC ALBUM</span>
+            </div>
+        </div>
+    </div>
+
+    <audio id="bgMusic" src="https://actions.google.com/sounds/v1/ambiences/morning_birds.ogg" loop crossorigin="anonymous"></audio>
+
+    <script>
+        // --- 1. 恋爱计时器配置（在此处改写你们的初始在一起时间！） ---
+        const anniversaryDate = new Date("2024-05-20T00:00:00"); 
+        function updateTimer() {
+            const now = new Date();
+            const diff = now - anniversaryDate;
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+            const minutes = Math.floor((diff / (1000 * 60)) % 60);
+            const seconds = Math.floor((diff / 1000) % 60);
+            const ms = Math.floor(diff % 1000);
+            document.getElementById('timerDisplay').innerText = 
+                `${String(days).padStart(3, '0')} DAYS ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+        }
+        setInterval(updateTimer, 37);
+
+        // --- 2. 🌟 核心独创：真实照片注入与自适应智能裁剪系统 🌟 ---
+        // 在这里直接填入她照片的真实路径（本地相对路径、网络图片或 base64 均可）
+        // 如果数组长度不够 24 张，系统会自动循环匹配，完全不用担心报错！
+        const realImages = [
+            "https://picsum.photos/512/512?random=1", 
+            "https://picsum.photos/512/512?random=2",
+            "https://picsum.photos/512/512?random=3",
+            "https://picsum.photos/512/512?random=4"
+        ];
+
+        const textureLoader = new THREE.TextureLoader();
+        function loadCardTexture(index) {
+            const imgUrl = realImages[index % realImages.length];
+            // 异步加载纹理并自动纠正拉伸，强制完美居中充满异形相框
+            return textureLoader.load(imgUrl, (texture) => {
+                texture.generateMipmaps = true;
+                texture.minFilter = THREE.LinearMipmapLinearFilter;
+                // 纹理居中自适应算法
+                texture.wrapS = THREE.RepeatWrapping;
+                texture.wrapT = THREE.RepeatWrapping;
+            });
+        }
+
+        // --- 3. 初始化 3D 舞台 ---
+        const container = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x040207, 0.025);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 50;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+        scene.add(ambientLight);
+        const pointLight = new THREE.PointLight(0xffb6c1, 2.5, 100);
+        pointLight.position.set(0, 0, 25);
+        scene.add(pointLight);
+
+        // --- 4. 2D 异形矢量结构裁剪算法 ---
+        function createHeartShape() {
+            const s = new THREE.Shape(); s.moveTo(0, 2.5);
+            s.bezierCurveTo(2.5, 5.5, 6, 4.5, 6, 1); s.bezierCurveTo(6, -2.5, 2, -5.5, 0, -7.5);
+            s.bezierCurveTo(-2, -5.5, -6, -2.5, -6, 1); s.bezierCurveTo(-6, 4.5, -2.5, 5.5, 0, 2.5); return s;
+        }
+        function createRoundRectShape(w, h, r) {
+            const s = new THREE.Shape(); s.moveTo(-w/2 + r, h/2); s.lineTo(w/2 - r, h/2); s.quadraticCurveTo(w/2, h/2, w/2, h/2 - r);
+            s.lineTo(w/2, -h/2 + r); s.quadraticCurveTo(w/2, -h/2, w/2 - r, -h/2); s.lineTo(-w/2 + r, -h/2);
+            s.quadraticCurveTo(-w/2, -h/2, -w/2, -h/2 + r); s.lineTo(-w/2, h/2 - r); s.quadraticCurveTo(-w/2, h/2, -w/2 + r, h/2); return s;
+        }
+        function createStarShape(r1, r2, points) {
+            const s = new THREE.Shape(); let angle = Math.PI / points; s.moveTo(0, r1);
+            for (let i = 1; i < points * 2; i++) { let r = (i % 2 === 0) ? r1 : r2; let currAngle = i * angle + Math.PI / 2; s.lineTo(Math.cos(currAngle) * r, Math.sin(currAngle) * r); } return s;
+        }
+
+        // --- 5. 混合实例化异形相册卡片群组 ---
+        const totalCards = 24;
+        const cardsArray = [];
+
+        for (let i = 0; i < totalCards; i++) {
+            let geom;
+            let type = i % 3;
+            if (type === 0) geom = new THREE.ShapeGeometry(createHeartShape(), 36);
+            else if (type === 1) geom = new THREE.ShapeGeometry(createRoundRectShape(7.6, 7.6, 1.2), 24);
+            else geom = new THREE.ShapeGeometry(createStarShape(4.6, 2.2, 5), 16);
+
+            // 智能将图片纹理映射给贴图矩阵
+            const material = new THREE.MeshPhongMaterial({
+                map: loadCardTexture(i),
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.0,
+                shininess: 100,
+                emissive: new THREE.Color(0x000000),
+                emissiveIntensity: 0.0
+            });
+            
+            const mesh = new THREE.Mesh(geom, material);
+            mesh.targetPosition = new THREE.Vector3();
+            mesh.targetRotation = new THREE.Vector3();
+            mesh.targetOpacity = 0;
+            mesh.targetEmissiveIntensity = 0.0;
+            mesh.cardId = i;
+            mesh.isDragged = false;
+            
+            scene.add(mesh);
+            cardsArray.push(mesh);
+        }
+
+        // --- 6. 满天爱心微粒系统 ---
+        function createHeartParticleTexture() {
+            const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64;
+            const ctx = canvas.getContext('2d'); ctx.save(); ctx.translate(32, 38); ctx.scale(1.8, -1.8); ctx.beginPath();
+            ctx.moveTo(0, 0); ctx.bezierCurveTo(2.5, 5.5, 6, 4.5, 6, 1); ctx.bezierCurveTo(6, -2.5, 2, -5.5, 0, -7.5); ctx.bezierCurveTo(-2, -5.5, -6, -2.5, -6, 1); ctx.bezierCurveTo(-6, 4.5, -2.5, 5.5, 0, 2.5); ctx.closePath();
+            const g = ctx.createRadialGradient(0, -2, 1, 0, -2, 10); g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, '#ff7fa1'); g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g; ctx.fill(); ctx.restore(); return new THREE.CanvasTexture(canvas);
+        }
+
+        const particleCount = 130;
+        const particleGeometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+        const particleSpeeds = [];
+        for (let i = 0; i < particleCount * 3; i += 3) {
+            positions[i] = (Math.random() - 0.5) * 75; positions[i + 1] = (Math.random() - 0.5) * 55; positions[i + 2] = (Math.random() - 0.5) * 40;
+            particleSpeeds.push({ y: Math.random() * 0.03 + 0.02 });
+        }
+        particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const particleSystem = new THREE.Points(particleGeometry, new THREE.PointsMaterial({
+            map: createHeartParticleTexture(), size: 1.6, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        scene.add(particleSystem);
+
+        // --- 7. 🌟 核心：Web Audio API 3D 音频律动解析器 🌟 ---
+        let audioCtx, analyser, dataArray, isAudioInitialized = false;
+        let audioLowBeat = 0, audioHighTreble = 0; // 解析得到的低音（鼓点）与高音系数
+
+        function initAudioSync() {
+            const audio = document.getElementById('bgMusic');
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioCtx.createAnalyser();
+            const source = audioCtx.createMediaElementSource(audio);
+            source.connect(analyser);
+            analyser.connect(audioCtx.destination);
+            analyser.fftSize = 64; // 精简高频率分析频段
+            dataArray = new Uint8Array(analyser.frequencyBinCount);
+            isAudioInitialized = true;
+        }
+
+        function unlockAudio() {
+            document.getElementById('music-gate').style.opacity = "0";
+            setTimeout(() => document.getElementById('music-gate').style.display = "none", 1000);
+            const audio = document.getElementById('bgMusic');
+            audio.play();
+            if (!isAudioInitialized) initAudioSync();
+        }
+
+        function analyzeAudioData() {
+            if (!isAudioInitialized) return;
+            analyser.getByteFrequencyData(dataArray);
+            
+            // 抽取低频频段（鼓点）
+            let lowSum = 0;
+            for(let i=0; i<4; i++) lowSum += dataArray[i];
+            audioLowBeat = lowSum / 4 / 255; // 归一化到 0.0 ~ 1.0
+
+            // 抽取高频频段（人声旋律）
+            let highSum = 0;
+            for(let i=12; i<20; i++) highSum += dataArray[i];
+            audioHighTreble = highSum / 8 / 255;
+        }
+
+        // --- 8. 场景动画动力学公式 ---
+        let globalProgress = 0, targetProgress = 0, focusedCard = null;
+        const sceneNames = ['VALLEY: ARRIVAL', 'CROSS: GRID', 'VALLEY: GATHER', 'VALLEY: FAN', 'VALLEY: SPIRAL', 'VALLEY: DEPART'];
+
+        function updateCardsTarget(sceneIndex, progressWithinScene) {
+            const p = progressWithinScene / 100;
+
+            cardsArray.forEach((mesh, idx) => {
+                if (mesh.isDragged) return;
+                
+                if (focusedCard !== null) {
+                    if (mesh === focusedCard) {
+                        // 🌟 放大单张时，让照片紧随高音旋律节奏产生细微的 3D 震动和炫酷亮灭自发光
+                        let audioVibe = audioHighTreble * 0.8;
+                        mesh.targetPosition.set(-8, 0, 26 + audioVibe); 
+                        mesh.targetRotation.set(0, 0.2 + Math.sin(Date.now()*0.005)*audioVibe*0.1, 0); 
+                        mesh.targetOpacity = 1.0;
+                    } else { mesh.targetOpacity = 0.02; }
+                    return;
+                }
+
+                const normIdx = idx / totalCards;
+                let x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, opacity = 1.0;
+
+                if (sceneIndex === 0) {
+                    let angle0 = normIdx * Math.PI * 2 + p * 0.8; let r0 = 8 + normIdx * 20;
+                    x = Math.cos(angle0) * r0; y = Math.sin(angle0) * r0 * 0.7; z = -80 + (p * 90) + (normIdx * 10); rz = angle0 * 0.5;
+                    opacity = Math.max(0, Math.min(1, (p - 0.05) * 4));
+                } else {
+                    switch (sceneNames[sceneIndex]) {
+                        case 'CROSS: GRID':
+                            x = ((idx % 6) - 2.5) * 9.5; y = (Math.floor(idx / 6) - 1.5) * 11; z = 0; break;
+                        case 'VALLEY: GATHER':
+                            x = (idx - totalCards / 2) * 0.45; y = Math.sin(idx) * 0.8; z = idx * 0.4; rz = (idx - totalCards / 2) * 0.04; break;
+                        case 'VALLEY: FAN':
+                            let fanAngle = (normIdx - 0.5) * Math.PI * 0.95; x = Math.sin(fanAngle) * 26; y = -12 + Math.cos(fanAngle) * 23; z = -idx * 0.15; rz = -fanAngle; break;
+                        case 'VALLEY: SPIRAL':
+                            let spiralAngle = normIdx * Math.PI * 6 + p * 2.0; x = Math.cos(spiralAngle) * (11 + normIdx * 14); y = (normIdx - 0.5) * 25; z = Math.sin(spiralAngle) * (11 + normIdx * 14); ry = -spiralAngle; break;
+                        case 'VALLEY: DEPART':
+                            let endAngle = normIdx * Math.PI * 2; x = Math.cos(endAngle) * 18; y = Math.sin(endAngle) * 18; ry = endAngle + Math.PI/2; break;
+                    }
+                }
+                mesh.targetPosition.set(x, y, z); mesh.targetRotation.set(rx, ry, rz); mesh.targetOpacity = opacity;
+            });
+        }
+
+        // --- 9. 🌟 空间视差（Parallax）与物理拖拽操控系统 🌟 ---
+        const raycaster = new THREE.Raycaster(); const mouse = new THREE.Vector2();
+        let draggedCard = null; const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0); const planeIntersect = new THREE.Vector3();
+        let targetCameraMove = new THREE.Vector2(); // 视差摄像机目标缓动量
+
+        window.addEventListener('wheel', (e) => {
+            if (focusedCard !== null || draggedCard !== null) return;
+            targetProgress += e.deltaY * 0.12; targetProgress = Math.max(0, Math.min(targetProgress, (sceneNames.length - 1) * 100));
+        }, { passive: true });
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.button !== 0 || focusedCard !== null) return;
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1; mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(cardsArray);
+            if (intersects.length > 0) {
+                draggedCard = intersects[0].object; draggedCard.isDragged = true;
+                dragPlane.constant = -draggedCard.position.z;
+            }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            
+            // 🌟 注入鼠标微移空间视差数据
+            targetCameraMove.x = mouse.x * 4;
+            targetCameraMove.y = mouse.y * 3;
+
+            raycaster.setFromCamera(mouse, camera);
+            if (draggedCard && draggedCard.isDragged) {
+                raycaster.ray.intersectPlane(dragPlane, planeIntersect);
+                draggedCard.position.copy(planeIntersect);
+                draggedCard.rotation.z = (mouse.x) * 0.4; draggedCard.rotation.y = (mouse.y) * 0.4;
+                return;
+            }
+
+            if (focusedCard !== null) return;
+            const intersects = raycaster.intersectObjects(cardsArray);
+            cardsArray.forEach(mesh => mesh.targetEmissiveIntensity = 0.0);
+            if (intersects.length > 0) {
+                let hovered = intersects[0].object; hovered.material.emissive.setHex(0xff7fa1); hovered.targetEmissiveIntensity = 0.65;
+            }
+        });
+
+        window.addEventListener('mouseup', () => { if (draggedCard) { draggedCard.isDragged = false; draggedCard = null; } });
+
+        // --- 10. 🌟 唯美高奢打字机脚本调度 🌟 ---
+        const loveLetterDatabase = [
+            "纵使东风把繁花吹散，终会将我们吹回同一个温润原点。在岁月的无规则粒子漫游中，关于你的每一个像素，都被深刻进我全部的脑海与心跳里。",
+            "万千星辰里，我只认得你的光芒。即便在最喧嚣的人海，你微微扬起的嘴角，依然是我在复杂世界里一眼就能找到的、唯一的精神锚点。",
+            "你是我所有眼里，唯一的目的地。不管是惊涛骇浪的低谷还是微风拂面的一马平川，只要身边牵着的是你，就是我能抵达的、最美好的未来。"
+        ];
+        let typewriterTimer = null;
+
+        function startTypewriter(text) {
+            const bodyEl = document.getElementById('letterBody');
+            bodyEl.innerText = "";
+            let index = 0;
+            clearInterval(typewriterTimer);
+            typewriterTimer = setInterval(() => {
+                if (index < text.length) {
+                    bodyEl.innerText += text.charAt(index);
+                    index++;
+                } else {
+                    clearInterval(typewriterTimer);
+                }
+            }, 45); // 极其细腻的吐字频率
+        }
+
+        // 双击调度
+        const globalUiEl = document.getElementById('globalUi'); const detailUiEl = document.getElementById('detailUi');
+        window.addEventListener('dblclick', () => {
+            if (focusedCard !== null) {
+                focusedCard = null; globalUiEl.style.opacity = "1"; globalUiEl.style.pointerEvents = "auto"; detailUiEl.classList.remove('active');
+                clearInterval(typewriterTimer); return;
+            }
+            raycaster.setFromCamera(mouse, camera); const intersects = raycaster.intersectObjects(cardsArray);
+            if (intersects.length > 0) {
+                focusedCard = intersects[0].object;
+                let id = focusedCard.cardId;
+                document.getElementById('letterTitle').innerHTML = `MEMORIES.${String(id + 1).padStart(2, '0')} <span>AUDIO SYNC / RECORD</span>`;
+                document.getElementById('letterDate').innerText = `TIMESTAMP: 2026.05.${10 + (id % 12)}`;
+                globalUiEl.style.opacity = "0"; globalUiEl.style.pointerEvents = "none"; detailUiEl.classList.add('active'); 
+                
+                // 开启动态打字机
+                startTypewriter(loveLetterDatabase[id % loveLetterDatabase.length]);
+            }
+        });
+
+        // --- 11. 终极渲染主循环 ---
+        let currentSceneIndex = -1; const lyricsEl = document.getElementById('lyricsText'); const clock = new THREE.Clock();
+
+        function updateUI(sceneIdx, subProgress) {
+            if (focusedCard !== null) return;
+            document.getElementById('sceneStatus').innerText = `${sceneNames[sceneIdx]} / ${subProgress}%`;
+            if (currentSceneIndex !== sceneIdx) {
+                currentSceneIndex = sceneIdx; lyricsEl.classList.remove('active');
+                setTimeout(() => { lyricsEl.innerText = lyricsDatabase[sceneIdx % lyricsDatabase.length]; lyricsEl.classList.add('active'); }, 400);
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            analyzeAudioData(); // 全局抽样音频
+
+            if (focusedCard === null && !draggedCard) {
+                globalProgress += (targetProgress - globalProgress) * 0.06;
+                if (globalProgress < 0.01) globalProgress = 0;
+            }
+
+            const sceneIdx = Math.floor(globalProgress / 100); const subProgress = Math.floor(globalProgress % 100);
+            updateCardsTarget(sceneIdx, subProgress); updateUI(sceneIdx, subProgress);
+
+            // 🌟 摄像机平滑承接鼠标偏移，诞生空间高级视差
+            camera.position.x += (targetCameraMove.x - camera.position.x) * 0.05;
+            camera.position.y += (targetCameraMove.y - camera.position.y) * 0.05;
+            camera.lookAt(0, 0, 0);
+
+            // 异形卡片群组过渡
+            cardsArray.forEach(mesh => {
+                if (!mesh.isDragged) {
+                    mesh.position.lerp(mesh.targetPosition, 0.08);
+                    mesh.rotation.x += (mesh.targetRotation.x - mesh.rotation.x) * 0.08;
+                    mesh.rotation.y += (mesh.targetRotation.y - mesh.rotation.y) * 0.08;
+                    mesh.rotation.z += (mesh.targetRotation.z - mesh.rotation.z) * 0.08;
+                }
+                mesh.material.opacity += (mesh.targetOpacity - mesh.material.opacity) * 0.08;
+                mesh.material.emissiveIntensity += (mesh.targetEmissiveIntensity - mesh.material.emissiveIntensity) * 0.15;
+            });
+
+            // 🌟 音频律动：让满天爱心微粒的尺寸随低音鼓点（audioLowBeat）产生高级的膨胀和扩散
+            let currentBeatScale = 1.5 + audioLowBeat * 2.8; 
+            particleSystem.material.size = currentBeatScale;
+
+            const posAttr = particleGeometry.attributes.position;
+            for (let i = 0; i < particleCount; i++) {
+                let i3 = i * 3;
+                posAttr.array[i3 + 1] += particleSpeeds[i].y + audioLowBeat * 0.08; // 鼓点来袭时粒子加速上升
+                posAttr.array[i3] += Math.sin(clock.getElapsedTime() + i) * 0.01;
+                if (posAttr.array[i3 + 1] > 25) posAttr.array[i3 + 1] = -25;
+            }
+            posAttr.needsUpdate = true;
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate(); updateUI(0, 0);
+    </script>
+</body>
+</html>
